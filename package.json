@@ -1,0 +1,44 @@
+{
+  "name": "mcp-diet",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI auditor for MCP server context tax, active skill frontmatter bloat, duplicate tool categories, and always-loaded rule files across Claude Code, Gemini/Antigravity, and Codex.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": {
+    "mcp-diet": "./bin/mcp-diet.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "codex",
+    "gemini",
+    "antigravity",
+    "context-engineering",
+    "token-profiler",
+    "ai-agent",
+    "cli"
+  ],
+  "author": "Trung Thanh Tran",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tthanh2k6/mcp-diet.git"
+  },
+  "homepage": "https://github.com/Tthanh2k6/mcp-diet#readme",
+  "bugs": {
+    "url": "https://github.com/Tthanh2k6/mcp-diet/issues"
+  }
+}
