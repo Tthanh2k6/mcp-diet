@@ -142,6 +142,34 @@ export function analyzeScanResult(scanResult, options = {}) {
       securityFlags.push(flagEntry);
     }
 
+    if (group.suspiciousPatterns && group.suspiciousPatterns.length > 0) {
+      const sample = group.suspiciousPatterns.slice(0, 5).map((p) => `${p.skill}:${p.rule}`);
+      const flagEntry = {
+        code: 'SKILL_SUSPICIOUS_INSTRUCTION',
+        provider: group.provider,
+        count: group.suspiciousPatterns.length,
+        findings: group.suspiciousPatterns,
+        message: `${group.suspiciousPatterns.length} suspicious instruction pattern(s) (OWASP MCP03) in ${group.provider} skills: ${sample.join(', ')}`,
+      };
+      securityFlags.push(flagEntry);
+      warnings.push({
+        code: 'SKILL_SUSPICIOUS_INSTRUCTION',
+        provider: group.provider,
+        message: flagEntry.message,
+      });
+    }
+
+    if (group.deadSkillRefs && group.deadSkillRefs.length > 0) {
+      const sample = group.deadSkillRefs.slice(0, 5).map((r) => r.ref);
+      warnings.push({
+        code: 'DEAD_SKILL_ROUTER_PATH',
+        provider: group.provider,
+        count: group.deadSkillRefs.length,
+        refs: group.deadSkillRefs,
+        message: `${group.provider} has ${group.deadSkillRefs.length} dead SKILL.md router reference(s): ${sample.join(', ')}`,
+      });
+    }
+
     return {
       ...group,
       exceedsMax,

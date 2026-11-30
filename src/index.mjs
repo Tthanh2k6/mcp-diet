@@ -4,6 +4,8 @@ export {
   sanitizeArgs,
   sanitizeMcpServerEntry,
   parseSkillFrontmatter,
+  scanSkillSuspiciousPatterns,
+  findDeadSkillRefs,
   findExecutableScripts,
   scanSkillsDirectory,
   parseJsonMcpConfig,

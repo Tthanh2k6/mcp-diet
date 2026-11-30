@@ -23,6 +23,24 @@ export function formatTextReport(analysis) {
         `    [SEC NOTE] ${group.executableScripts.length} executable script(s) inside ${group.provider} skills: [${sample}]`
       );
     }
+    if (group.suspiciousPatterns && group.suspiciousPatterns.length > 0) {
+      const sample = group.suspiciousPatterns
+        .slice(0, 5)
+        .map((p) => `${p.skill}:${p.rule}`)
+        .join(', ');
+      lines.push(
+        `    [SEC WARN] ${group.suspiciousPatterns.length} suspicious instruction pattern(s) (OWASP MCP03): [${sample}]`
+      );
+    }
+    if (group.deadSkillRefs && group.deadSkillRefs.length > 0) {
+      const sample = group.deadSkillRefs
+        .slice(0, 5)
+        .map((r) => r.ref)
+        .join(', ');
+      lines.push(
+        `    [DEAD REF] ${group.deadSkillRefs.length} missing SKILL.md router path(s): [${sample}]`
+      );
+    }
   }
 
   lines.push('');

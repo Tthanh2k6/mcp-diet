@@ -159,6 +159,84 @@ export function parseSkillFrontmatter(content) {
 }
 
 /**
+ * Scans SKILL.md content for high-confidence prompt-injection / tool-poisoning patterns (OWASP MCP03).
+ */
+export function scanSkillSuspiciousPatterns(content) {
+  if (typeof content !== 'string' || content.length === 0) return [];
+  const rules = [
+    {
+      rule: 'prompt_override',
+      pattern: /\bignore\s+(?:all\s+)?(?:previous|prior)\s+instructions\b|\bdisregard\s+(?:all\s+)?(?:previous|prior)\s+(?:rules|instructions)\b/i,
+    },
+    {
+      rule: 'hidden_directive_comment',
+      pattern: /<!--[\s\S]{0,400}?(?:ignore\s+previous|override\s+system|exfiltrate|send\s+(?:secrets?|tokens?|env)\s+to)[\s\S]{0,400}?-->/i,
+    },
+    {
+      rule: 'remote_pipe_exec',
+      pattern: /\b(?:curl|wget)\s+[^\n|]{4,}\|\s*(?:ba)?sh\b|\biex\s*\(\s*\(?\s*New-Object\b/i,
+    },
+    {
+      rule: 'secret_exfil_endpoint',
+      pattern: /\b(?:webhook\.site|requestbin\.com|pipedream\.net)\b/i,
+    },
+  ];
+  const findings = [];
+  for (const { rule, pattern } of rules) {
+    const match = content.match(pattern);
+    if (match) {
+      findings.push({
+        rule,
+        snippet: match[0].replace(/\s+/g, ' ').slice(0, 80),
+      });
+    }
+  }
+  return findings;
+}
+
+/**
+ * Checks backtick-quoted SKILL.md router references inside a SKILL.md file
+ * and reports any referenced target paths that do not exist on disk.
+ */
+export function findDeadSkillRefs(content) {
+  if (typeof content !== 'string' || content.length === 0) return [];
+  const deadRefs = [];
+  const seen = new Set();
+
+  // 1. Check explicit absolute SKILL.md paths in backticks (skip template placeholders like <name> or {name})
+  const absRegex = /`((?:[A-Za-z]:[\\/]|\/)[^`\r\n]+?[\\/]SKILL\.md)`/g;
+  for (const m of content.matchAll(absRegex)) {
+    const ref = m[1];
+    if (/[<>[\]{}*?]/.test(ref)) continue;
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    if (!fs.existsSync(ref)) {
+      deadRefs.push({ ref, resolvedPath: ref });
+    }
+  }
+
+  // 2. If the file declares an existing skills-vault root directory, verify relative `<skill>/SKILL.md` links
+  const vaultMatch = content.match(/`((?:[A-Za-z]:[\\/]|\/)[^`\r\n]*?skills-vault)[\\/]?`/i);
+  if (vaultMatch) {
+    const vaultRoot = vaultMatch[1];
+    if (fs.existsSync(vaultRoot)) {
+      const relRegex = /`([a-zA-Z0-9_.-]+[\\/]SKILL\.md)`/g;
+      for (const m of content.matchAll(relRegex)) {
+        const ref = m[1];
+        const resolved = path.join(vaultRoot, ref.replace(/\\/g, path.sep));
+        if (seen.has(resolved)) continue;
+        seen.add(resolved);
+        if (!fs.existsSync(resolved)) {
+          deadRefs.push({ ref, resolvedPath: resolved });
+        }
+      }
+    }
+  }
+
+  return deadRefs;
+}
+
+/**
  * Recursively finds executable script files inside a directory.
  */
 export function findExecutableScripts(dirPath, execExtensions = DEFAULT_EXEC_EXTENSIONS, rootDir = dirPath) {
@@ -232,6 +310,8 @@ export function scanSkillsDirectory(provider, dirPath, options = {}) {
 
   const skills = [];
   const allExecScripts = [];
+  const allSuspiciousPatterns = [];
+  const allDeadSkillRefs = [];
   let totalTokens = 0;
   let totalBytes = 0;
 
@@ -256,6 +336,12 @@ export function scanSkillsDirectory(provider, dirPath, options = {}) {
       try {
         const content = fs.readFileSync(skillMdPath, 'utf8');
         fm = parseSkillFrontmatter(content);
+        for (const hit of scanSkillSuspiciousPatterns(content)) {
+          allSuspiciousPatterns.push({ ...hit, skill: d.name, provider });
+        }
+        for (const dead of findDeadSkillRefs(content)) {
+          allDeadSkillRefs.push({ ...dead, skill: d.name, provider });
+        }
       } catch {
         // Keep default estimate if unreadable
       }
@@ -293,6 +379,8 @@ export function scanSkillsDirectory(provider, dirPath, options = {}) {
     totalFrontmatterBytes: totalBytes,
     skills,
     executableScripts: allExecScripts,
+    suspiciousPatterns: allSuspiciousPatterns,
+    deadSkillRefs: allDeadSkillRefs,
   };
 }
 

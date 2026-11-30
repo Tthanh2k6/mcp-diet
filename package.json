@@ -1,6 +1,6 @@
 {
   "name": "mcp-diet",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency CLI auditor for MCP server context tax, active skill frontmatter bloat, duplicate tool categories, and always-loaded rule files across Claude Code, Gemini/Antigravity, and Codex.",
   "type": "module",
   "main": "./src/index.mjs",
