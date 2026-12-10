@@ -1,56 +1,14 @@
 # mcp-diet
 
-Zero-dependency Node.js CLI that audits session-start context overhead across Claude Code, Antigravity/Gemini, Codex, and `~/.agents`.
-
-Coding agents load active skill frontmatter, enabled MCP tool schemas, and global rule files into the context window before you send your first prompt. `mcp-diet` measures this startup footprint locally, flags duplicate MCP categories (such as running `playwright`, `chrome-devtools`, and `turbo-browser` at the same time), checks rule file sizes, and lists executable scripts inside active skill folders.
-
-## Features
-
-- Auto-discovers local configs for Claude Code (`~/.claude.json`, `~/.claude/skills`, `~/.claude/CLAUDE.md`), Antigravity/Gemini (`~/.gemini/config/mcp_config.json`, `~/.gemini/config/skills`, `~/.gemini/config/rules`), Codex (`~/.codex/config.toml`), and `~/.agents/skills`.
-- Counts active skills per agent and estimates YAML frontmatter token cost loaded at session start.
-- Compares enabled vs. disabled MCP servers and warns on duplicate category overlaps (browser, database, search, memory, git, desktop).
-- Measures always-loaded rule files in KB and estimated tokens against a configurable threshold (default `15 KB`).
-- Scans active skill directories for executable script files (`.ps1`, `.sh`, `.bat`, `.cmd`, `.exe`, `.vbs`) to help audit trust boundaries and prompt-injection surfaces.
-- Strips all `env` values and masks credential arguments (`--token`, `--api-key`, PATs, database URLs) during scanning so secrets never appear in terminal or JSON output.
-- Supports `--strict` (exit code `1` on warnings) and `--json` for CI pipelines or session-start drift checks.
-
-## Requirements
-
-- Node.js 20 or newer (zero external dependencies).
-
-## Usage
-
-Run an immediate audit without installing:
+Shows how many tokens your coding agent loads before you type anything: MCP tool schemas, skill frontmatter and always-loaded rule files. Reads Claude Code, Antigravity/Gemini and Codex configs locally.
 
 ```bash
 npx mcp-diet audit
 ```
 
-Or run from a local clone:
+Requires Node.js 20 or newer. No dependencies. From a local clone: `node bin/mcp-diet.mjs audit`.
 
-```bash
-node bin/mcp-diet.mjs audit
-```
-
-### CLI Options
-
-```text
-Usage:
-  mcp-diet audit [options]
-
-Options:
-  --json                  Output structured JSON report
-  --strict                Exit with code 1 when any warnings are detected
-  --fail-on-scripts       Treat executable scripts inside skill folders as strict warnings
-  --skills-max <number>   Max active skills per agent before warning (default: 16)
-  --rules-max-kb <number> Max size in KB per always-loaded rule file (default: 15)
-  --config-dir <path>     Override root home/config directory (for deterministic testing)
-  --workspace-dir <path>  Optional workspace directory to scan for local CLAUDE.md / GEMINI.md
-  -h, --help              Show help text
-  -v, --version           Show version number
-```
-
-## Example Output
+## Example output
 
 ```text
 $ node bin/mcp-diet.mjs audit
@@ -81,25 +39,61 @@ $ node bin/mcp-diet.mjs audit
   [!] CLAUDE.md is 17.2 KB (exceeds 15 KB limit, ~4407 tokens)
 ```
 
-## Session-Start Drift Check / CI
+## Examples
 
-Use `--strict` to fail when active skills exceed `--skills-max`, rule files exceed `--rules-max-kb`, or multiple MCP servers in the same category are enabled simultaneously:
+Fail a CI job or session-start check when the setup gets too heavy:
 
 ```bash
 npx mcp-diet audit --strict --skills-max 16 --rules-max-kb 15
 ```
 
-Add `--fail-on-scripts` if you also want the check to exit non-zero whenever an active skill directory contains shell or batch scripts:
+`--strict` exits with code 1 when active skills exceed `--skills-max`, a rule file exceeds `--rules-max-kb`, or several MCP servers of the same category are enabled at once.
+
+Also fail when an active skill folder contains shell or batch scripts:
 
 ```bash
 npx mcp-diet audit --strict --fail-on-scripts
 ```
 
-## Secret Safety
+Get a machine-readable report:
 
-`mcp-diet` never executes MCP servers or prints environment variable values. Any `env` blocks in `.claude.json`, `mcp_config.json`, or `config.toml` are dropped during parsing, and only the count of configured keys (`envKeyCount`) is recorded. Sensitive command-line arguments (`--api-key`, `--token`, connection strings, and common token prefixes) are replaced with `[REDACTED]`.
+```bash
+npx mcp-diet audit --json
+```
 
-## Running Tests
+## What it checks
+
+Coding agents load active skill frontmatter, enabled MCP tool schemas and global rule files into the context window before your first prompt. `mcp-diet` measures that startup footprint locally, flags duplicate MCP categories (for example `playwright`, `chrome-devtools` and `turbo-browser` enabled together), checks rule file sizes, and lists executable scripts inside active skill folders.
+
+- Auto-discovers local configs for Claude Code (`~/.claude.json`, `~/.claude/skills`, `~/.claude/CLAUDE.md`), Antigravity/Gemini (`~/.gemini/config/mcp_config.json`, `~/.gemini/config/skills`, `~/.gemini/config/rules`), Codex (`~/.codex/config.toml`), and `~/.agents/skills`.
+- Counts active skills per agent and estimates the YAML frontmatter token cost loaded at session start.
+- Compares enabled and disabled MCP servers and warns on duplicate category overlaps (browser, database, search, memory, git, desktop).
+- Measures always-loaded rule files in KB and estimated tokens against a configurable threshold (default 15 KB).
+- Scans active skill directories for executable script files (`.ps1`, `.sh`, `.bat`, `.cmd`, `.exe`, `.vbs`) to help audit trust boundaries and prompt-injection surfaces.
+
+## Options
+
+```text
+Usage:
+  mcp-diet audit [options]
+
+Options:
+  --json                  Output structured JSON report
+  --strict                Exit with code 1 when any warnings are detected
+  --fail-on-scripts       Treat executable scripts inside skill folders as strict warnings
+  --skills-max <number>   Max active skills per agent before warning (default: 16)
+  --rules-max-kb <number> Max size in KB per always-loaded rule file (default: 15)
+  --config-dir <path>     Override root home/config directory (for deterministic testing)
+  --workspace-dir <path>  Optional workspace directory to scan for local CLAUDE.md / GEMINI.md
+  -h, --help              Show help text
+  -v, --version           Show version number
+```
+
+## Secret safety
+
+`mcp-diet` never executes MCP servers or prints environment variable values. Any `env` blocks in `.claude.json`, `mcp_config.json` or `config.toml` are dropped during parsing, and only the count of configured keys (`envKeyCount`) is recorded. Sensitive command-line arguments (`--api-key`, `--token`, connection strings, common token prefixes) are replaced with `[REDACTED]`.
+
+## Running tests
 
 ```bash
 npm test
