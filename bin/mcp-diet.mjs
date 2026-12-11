@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { pathToFileURL } from 'node:url';
+import { readFileSync, realpathSync } from 'node:fs';
 import { scanEnvironment } from '../src/scanner.mjs';
 import { analyzeScanResult, DEFAULT_SKILLS_MAX, DEFAULT_RULES_MAX_KB } from '../src/analyzer.mjs';
 import { formatTextReport, formatJsonReport } from '../src/reporter.mjs';
 
-export const VERSION = '0.1.0';
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 export function getHelpText() {
   return `mcp-diet v${VERSION}
@@ -155,7 +155,15 @@ export function runCli(argv = process.argv.slice(2), io = { stdout: console.log,
   return { exitCode, analysis };
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+// Node resolves the module URL, but argv can still point at an npm bin symlink.
+let isMain = false;
+if (process.argv[1]) {
+  try {
+    isMain = realpathSync(new URL(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    // Importing the CLI must also work when argv[1] is not an existing file.
+  }
+}
 if (isMain) {
   const { exitCode } = runCli();
   process.exitCode = exitCode;

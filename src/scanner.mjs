@@ -18,6 +18,7 @@ const SECRET_VALUE_PATTERNS = [
   /^AIza[0-9A-Za-z_-]{20,}$/,
   /^eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./,
   /^Bearer\s+\S+/i,
+  /^(?:(?:--header|-H)=)?Authorization(?:\s*:\s*|\s+).+/i,
   /^(postgres|postgresql|mysql|mongodb(?:\+srv)?|redis):\/\/[^/\s]+:[^@\s]+@/i,
   /^(--(?:api[-_]?key|token|secret|password|auth|access[-_]?token)=).+$/i,
 ];
@@ -54,7 +55,10 @@ export function redactSecretString(value) {
     const eqIndex = trimmed.indexOf('=');
     return `${trimmed.slice(0, eqIndex + 1)}[REDACTED]`;
   }
-  return value;
+  return value.replace(
+    /([?&](?:api[-_]?key|(?:access[-_]?|refresh[-_]?)?token)=)[^&#\s]*/gi,
+    '$1[REDACTED]'
+  );
 }
 
 export function sanitizeArgs(args) {
@@ -207,6 +211,8 @@ export function findDeadSkillRefs(content) {
   const absRegex = /`((?:[A-Za-z]:[\\/]|\/)[^`\r\n]+?[\\/]SKILL\.md)`/g;
   for (const m of content.matchAll(absRegex)) {
     const ref = m[1];
+    // Reject UNC and mixed-separator network paths before any filesystem access.
+    if (/^[\\/]{2}/.test(ref)) continue;
     if (/[<>[\]{}*?]/.test(ref)) continue;
     if (seen.has(ref)) continue;
     seen.add(ref);
@@ -219,7 +225,7 @@ export function findDeadSkillRefs(content) {
   const vaultMatch = content.match(/`((?:[A-Za-z]:[\\/]|\/)[^`\r\n]*?skills-vault)[\\/]?`/i);
   if (vaultMatch) {
     const vaultRoot = vaultMatch[1];
-    if (fs.existsSync(vaultRoot)) {
+    if (!/^[\\/]{2}/.test(vaultRoot) && fs.existsSync(vaultRoot)) {
       const relRegex = /`([a-zA-Z0-9_.-]+[\\/]SKILL\.md)`/g;
       for (const m of content.matchAll(relRegex)) {
         const ref = m[1];
